@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Quick Tab Closer</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h3>Quick Tab Closer</h3>
+  <p id="status" class="status">Loading...</p>
+
+  <button id="toggleLock">Lock Current Tab</button>
+  <button id="closeTabs">Close All (Current Window)</button>
+  <button id="closeDuplicates">Close Duplicate Tabs</button>
+
+  <label for="inactiveHours">Inactive Hours</label>
+  <input type="number" id="inactiveHours" min="1" step="1">
+  <button id="closeInactive">Close Inactive Tabs</button>
+  <button id="discardInactive">Free RAM (Discard Inactive)</button>
+
+  <button id="restoreClosed">Restore Last Closed</button>
+
+  <div class="footer-link">
+    <a href="options.html" target="_blank">Advanced Settings</a>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

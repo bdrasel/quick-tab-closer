@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Quick Tab Closer - Options</title>
+  <style>
+    body {
+      font-family: "Segoe UI", Tahoma, sans-serif;
+      margin: 20px;
+      max-width: 560px;
+    }
+
+    h1 {
+      margin-top: 0;
+      font-size: 22px;
+    }
+
+    .row {
+      margin-bottom: 14px;
+    }
+
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    input,
+    textarea {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid #cad1df;
+      border-radius: 6px;
+      padding: 8px;
+      font-size: 14px;
+    }
+
+    textarea {
+      min-height: 110px;
+      resize: vertical;
+    }
+
+    .hint {
+      color: #57606a;
+      font-size: 12px;
+      margin-top: 4px;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .check-row input {
+      width: auto;
+      margin: 0;
+    }
+
+    button {
+      padding: 10px 14px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      background: #1a73e8;
+      color: white;
+      font-size: 14px;
+    }
+
+    #saveStatus {
+      margin-top: 10px;
+      color: #0f5132;
+      font-size: 13px;
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+  <h1>Quick Tab Closer - Advanced Settings</h1>
+
+  <div class="row">
+    <label for="tabLimit">Tab limit per window</label>
+    <input type="number" id="tabLimit" min="1" step="1">
+    <p class="hint">If auto-enforce is enabled, old inactive tabs are closed when this limit is exceeded.</p>
+  </div>
+
+  <div class="row">
+    <label for="inactiveHours">Default inactive hours</label>
+    <input type="number" id="inactiveHours" min="1" step="1">
+    <p class="hint">Used by "Close Inactive Tabs" from popup.</p>
+  </div>
+
+  <div class="row">
+    <label for="protectedDomains">Protected domains (one per line)</label>
+    <textarea id="protectedDomains" placeholder="gmail.com\ngithub.com"></textarea>
+    <p class="hint">Tabs on these domains are never auto-closed.</p>
+  </div>
+
+  <div class="row check-row">
+    <input type="checkbox" id="autoEnforceLimit">
+    <label for="autoEnforceLimit">Auto-enforce tab limit</label>
+  </div>
+
+  <div class="row check-row">
+    <input type="checkbox" id="keepPinnedTabs">
+    <label for="keepPinnedTabs">Always keep pinned tabs</label>
+  </div>
+
+  <button id="save">Save Settings</button>
+  <p id="saveStatus"></p>
+
+  <script src="options.js"></script>
+</body>
+</html>
