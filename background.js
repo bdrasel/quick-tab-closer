@@ -3,12 +3,47 @@ const DEFAULT_SETTINGS = {
   inactiveHours: 24,
   protectedDomains: [],
   autoEnforceLimit: false,
-  keepPinnedTabs: true
+  keepPinnedTabs: true,
+  keepAudibleTabs: true
 };
 
 function getDomain(url) {
   try {
     return new URL(url).hostname.toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+function normalizeTabUrl(url) {
+  try {
+    const normalizedUrl = new URL(url);
+
+    normalizedUrl.hash = "";
+
+    for (const key of [...normalizedUrl.searchParams.keys()]) {
+      const lowerKey = key.toLowerCase();
+      if (
+        lowerKey.startsWith("utm_") ||
+        lowerKey === "si" ||
+        lowerKey === "feature" ||
+        lowerKey === "pp" ||
+        lowerKey === "ref" ||
+        lowerKey === "fbclid" ||
+        lowerKey === "gclid"
+      ) {
+        normalizedUrl.searchParams.delete(key);
+      }
+    }
+
+    normalizedUrl.hostname = normalizedUrl.hostname.toLowerCase();
+
+    if (normalizedUrl.pathname !== "/") {
+      normalizedUrl.pathname = normalizedUrl.pathname.replace(/\/+$/, "");
+    }
+
+    normalizedUrl.searchParams.sort();
+    return normalizedUrl.toString();
   } catch {
     return "";
   }
@@ -102,11 +137,18 @@ function restoreLastClosedSession() {
   });
 }
 
+function getTabScopeQuery(scope = "current", windowId) {
+  if (scope === "all") return {};
+  if (typeof windowId === "number") return { windowId };
+  return { lastFocusedWindow: true };
+}
+
 function isProtectedTab(tab, lockedTabs, importantTabs, settings) {
   if (!tab || tab.id == null) return true;
   if (lockedTabs.includes(tab.id)) return true;
   if (importantTabs.includes(tab.id)) return true;
   if (settings.keepPinnedTabs && tab.pinned) return true;
+  if (settings.keepAudibleTabs && tab.audible) return true;
 
   const domain = getDomain(tab.url);
   if (!domain) return false;
@@ -139,7 +181,7 @@ async function closeAllTabs(scope = "current") {
     getSettings(),
     getLockedTabs(),
     getImportantTabs(),
-    queryTabs({ currentWindow: true }),
+    queryTabs({ lastFocusedWindow: true }),
     queryTabs({})
   ]);
 
@@ -157,25 +199,13 @@ async function closeDuplicateTabs(scope = "current") {
     getSettings(),
     getLockedTabs(),
     getImportantTabs(),
-    queryTabs(scope === "all" ? {} : { currentWindow: true })
+    queryTabs(getTabScopeQuery(scope))
   ]);
 
-  const seenByUrl = new Set();
-  const closableIds = [];
-
-  for (const tab of targetTabs) {
-    if (!tab.url) continue;
-    const key = `${tab.windowId}:${tab.url}`;
-
-    if (!seenByUrl.has(key)) {
-      seenByUrl.add(key);
-      continue;
-    }
-
-    if (!isProtectedTab(tab, lockedTabs, importantTabs, settings)) {
-      closableIds.push(tab.id);
-    }
-  }
+  const duplicateGroups = getDuplicateGroups(targetTabs);
+  const closableIds = duplicateGroups.flatMap((tabs) =>
+    getDuplicateTabsToClose(tabs, lockedTabs, importantTabs, settings).map((tab) => tab.id)
+  );
 
   await removeTabs(closableIds);
   return { closedCount: closableIds.length };
@@ -186,7 +216,7 @@ async function closeInactiveTabs(hours, scope = "current") {
     getSettings(),
     getLockedTabs(),
     getImportantTabs(),
-    queryTabs(scope === "all" ? {} : { currentWindow: true })
+    queryTabs(getTabScopeQuery(scope))
   ]);
 
   const inactiveHours = Number(hours) || settings.inactiveHours;
@@ -205,7 +235,7 @@ async function closeInactiveTabs(hours, scope = "current") {
 }
 
 async function enforceTabLimit(windowId, options = {}) {
-  const query = typeof windowId === "number" ? { windowId } : { currentWindow: true };
+  const query = typeof windowId === "number" ? { windowId } : { lastFocusedWindow: true };
   const [settings, lockedTabs, importantTabs, tabs] = await Promise.all([
     getSettings(),
     getLockedTabs(),
@@ -256,7 +286,7 @@ async function discardInactiveTabs(hours, scope = "current") {
     getSettings(),
     getLockedTabs(),
     getImportantTabs(),
-    queryTabs(scope === "all" ? {} : { currentWindow: true })
+    queryTabs(getTabScopeQuery(scope))
   ]);
 
   const inactiveHours = Math.max(1, Number(hours) || settings.inactiveHours);
@@ -281,7 +311,8 @@ async function saveSettings(nextSettings = {}) {
     inactiveHours: Math.max(1, Number(nextSettings.inactiveHours) || DEFAULT_SETTINGS.inactiveHours),
     protectedDomains: normalizeDomains(nextSettings.protectedDomains),
     autoEnforceLimit: Boolean(nextSettings.autoEnforceLimit),
-    keepPinnedTabs: nextSettings.keepPinnedTabs !== false
+    keepPinnedTabs: nextSettings.keepPinnedTabs !== false,
+    keepAudibleTabs: nextSettings.keepAudibleTabs !== false
   };
 
   await new Promise((resolve) => chrome.storage.sync.set(safeSettings, resolve));
@@ -320,20 +351,145 @@ async function toggleImportantTab(tabId) {
 }
 
 async function getPopupState() {
-  const [settings, lockedTabs, importantTabs, currentTab] = await Promise.all([
+  const [settings, lockedTabs, importantTabs, currentTab, currentWindowTabs] = await Promise.all([
     getSettings(),
     getLockedTabs(),
     getImportantTabs(),
-    queryTabs({ active: true, currentWindow: true })
+    queryTabs({ active: true, lastFocusedWindow: true }),
+    queryTabs({ lastFocusedWindow: true })
   ]);
 
   const activeTab = currentTab[0];
+  const stats = getTabStats(currentWindowTabs, activeTab, lockedTabs, importantTabs, settings);
   return {
     settings,
     activeTabId: activeTab?.id ?? null,
     isActiveTabLocked: activeTab ? lockedTabs.includes(activeTab.id) : false,
-    isActiveTabImportant: activeTab ? importantTabs.includes(activeTab.id) : false
+    isActiveTabImportant: activeTab ? importantTabs.includes(activeTab.id) : false,
+    activeTabDomain: getDomain(activeTab?.url || ""),
+    stats
   };
+}
+
+function getClosableTabIds(tabs, lockedTabs, importantTabs, settings) {
+  return tabs
+    .filter((tab) => !isProtectedTab(tab, lockedTabs, importantTabs, settings))
+    .map((tab) => tab.id);
+}
+
+function getDuplicateGroups(tabs) {
+  const groupedTabs = new Map();
+
+  for (const tab of tabs) {
+    const key = normalizeTabUrl(tab.url);
+    if (!key) continue;
+
+    const existing = groupedTabs.get(key) || [];
+    existing.push(tab);
+    groupedTabs.set(key, existing);
+  }
+
+  return [...groupedTabs.values()].filter((group) => group.length > 1);
+}
+
+function sortDuplicatePreference(tabs, lockedTabs, importantTabs, settings) {
+  return [...tabs].sort((a, b) => {
+    const aProtected = isProtectedTab(a, lockedTabs, importantTabs, settings);
+    const bProtected = isProtectedTab(b, lockedTabs, importantTabs, settings);
+    if (aProtected !== bProtected) return aProtected ? -1 : 1;
+    if (a.active !== b.active) return a.active ? -1 : 1;
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    return (b.lastAccessed || 0) - (a.lastAccessed || 0);
+  });
+}
+
+function getDuplicateTabsToClose(tabs, lockedTabs, importantTabs, settings) {
+  const sortedTabs = sortDuplicatePreference(tabs, lockedTabs, importantTabs, settings);
+  const [, ...remainingTabs] = sortedTabs;
+  return remainingTabs.filter((tab) => !isProtectedTab(tab, lockedTabs, importantTabs, settings));
+}
+
+function getTabStats(tabs, activeTab, lockedTabs, importantTabs, settings) {
+  const activeIndex = activeTab?.index ?? -1;
+  const activeDomain = getDomain(activeTab?.url || "");
+
+  const closableTabs = tabs.filter((tab) => !isProtectedTab(tab, lockedTabs, importantTabs, settings));
+  const duplicateCount = getDuplicateGroups(tabs).reduce(
+    (sum, duplicateTabs) =>
+      sum + getDuplicateTabsToClose(duplicateTabs, lockedTabs, importantTabs, settings).length,
+    0
+  );
+
+  return {
+    totalTabs: tabs.length,
+    closableTabs: closableTabs.length,
+    duplicateTabs: duplicateCount,
+    leftTabs: activeIndex >= 0
+      ? closableTabs.filter((tab) => tab.index < activeIndex).length
+      : 0,
+    rightTabs: activeIndex >= 0
+      ? closableTabs.filter((tab) => tab.index > activeIndex).length
+      : 0,
+    otherTabs: activeTab
+      ? closableTabs.filter((tab) => tab.id !== activeTab.id).length
+      : closableTabs.length,
+    sameSiteTabs: activeDomain
+      ? closableTabs.filter((tab) => tab.id !== activeTab?.id && getDomain(tab.url) === activeDomain).length
+      : 0
+  };
+}
+
+async function closeTabsByDirection(direction) {
+  const [settings, lockedTabs, importantTabs, activeTabs, tabs] = await Promise.all([
+    getSettings(),
+    getLockedTabs(),
+    getImportantTabs(),
+    queryTabs({ active: true, lastFocusedWindow: true }),
+    queryTabs({ lastFocusedWindow: true })
+  ]);
+
+  const activeTab = activeTabs[0];
+  if (!activeTab) return { closedCount: 0 };
+
+  let targetTabs = [];
+  if (direction === "left") {
+    targetTabs = tabs.filter((tab) => tab.index < activeTab.index);
+  } else if (direction === "right") {
+    targetTabs = tabs.filter((tab) => tab.index > activeTab.index);
+  } else if (direction === "others") {
+    targetTabs = tabs.filter((tab) => tab.id !== activeTab.id);
+  } else {
+    return { closedCount: 0 };
+  }
+
+  const closableIds = getClosableTabIds(targetTabs, lockedTabs, importantTabs, settings);
+  await removeTabs(closableIds);
+  return { closedCount: closableIds.length, direction };
+}
+
+async function closeTabsFromSameSite(scope = "current") {
+  const scopeQuery = getTabScopeQuery(scope);
+  const [settings, lockedTabs, importantTabs, activeTabs, tabs] = await Promise.all([
+    getSettings(),
+    getLockedTabs(),
+    getImportantTabs(),
+    queryTabs({ active: true, lastFocusedWindow: true }),
+    queryTabs(scopeQuery)
+  ]);
+
+  const activeTab = activeTabs[0];
+  const activeDomain = getDomain(activeTab?.url || "");
+  if (!activeTab || !activeDomain) {
+    return { closedCount: 0, domain: activeDomain };
+  }
+
+  const targetTabs = tabs.filter(
+    (tab) => tab.id !== activeTab.id && getDomain(tab.url) === activeDomain
+  );
+  const closableIds = getClosableTabIds(targetTabs, lockedTabs, importantTabs, settings);
+
+  await removeTabs(closableIds);
+  return { closedCount: closableIds.length, domain: activeDomain };
 }
 
 chrome.runtime.onInstalled.addListener(async () => {
@@ -373,43 +529,55 @@ chrome.tabs.onAttached.addListener((_tabId, attachInfo) => {
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
-    switch (msg.action) {
-      case "getPopupState":
-        sendResponse(await getPopupState());
-        break;
-      case "toggleLock":
-        sendResponse(await toggleLockTab(msg.tabId));
-        break;
-      case "toggleImportant":
-        sendResponse(await toggleImportantTab(msg.tabId));
-        break;
-      case "closeTabs":
-        sendResponse(await closeAllTabs(msg.scope || "current"));
-        break;
-      case "closeDuplicates":
-        sendResponse(await closeDuplicateTabs(msg.scope || "current"));
-        break;
-      case "closeInactive":
-        sendResponse(await closeInactiveTabs(msg.hours, msg.scope || "current"));
-        break;
-      case "discardInactive":
-        sendResponse(await discardInactiveTabs(msg.hours, msg.scope || "current"));
-        break;
-      case "restoreClosed":
-        sendResponse(await restoreLastClosedSession());
-        break;
-      case "enforceTabLimit":
-        sendResponse(
-          msg.scope === "all"
-            ? await enforceTabLimitAllWindows()
-            : await enforceTabLimit(msg.windowId)
-        );
-        break;
-      case "saveSettings":
-        sendResponse(await saveSettings(msg.settings));
-        break;
-      default:
-        sendResponse({ error: "Unknown action" });
+    try {
+      switch (msg.action) {
+        case "getPopupState":
+          sendResponse(await getPopupState());
+          break;
+        case "toggleLock":
+          sendResponse(await toggleLockTab(msg.tabId));
+          break;
+        case "toggleImportant":
+          sendResponse(await toggleImportantTab(msg.tabId));
+          break;
+        case "closeTabs":
+          sendResponse(await closeAllTabs(msg.scope || "current"));
+          break;
+        case "closeDuplicates":
+          sendResponse(await closeDuplicateTabs(msg.scope || "current"));
+          break;
+        case "closeInactive":
+          sendResponse(await closeInactiveTabs(msg.hours, msg.scope || "current"));
+          break;
+        case "closeTabsByDirection":
+          sendResponse(await closeTabsByDirection(msg.direction));
+          break;
+        case "closeSameSite":
+          sendResponse(await closeTabsFromSameSite(msg.scope || "current"));
+          break;
+        case "discardInactive":
+          sendResponse(await discardInactiveTabs(msg.hours, msg.scope || "current"));
+          break;
+        case "restoreClosed":
+          sendResponse(await restoreLastClosedSession());
+          break;
+        case "enforceTabLimit":
+          sendResponse(
+            msg.scope === "all"
+              ? await enforceTabLimitAllWindows()
+              : await enforceTabLimit(msg.windowId)
+          );
+          break;
+        case "saveSettings":
+          sendResponse(await saveSettings(msg.settings));
+          break;
+        default:
+          sendResponse({ error: "Unknown action" });
+      }
+    } catch (error) {
+      sendResponse({
+        error: error instanceof Error ? error.message : "Unknown background error"
+      });
     }
   })();
 
@@ -423,7 +591,7 @@ chrome.commands.onCommand.addListener(async (command) => {
     getSettings(),
     getLockedTabs(),
     getImportantTabs(),
-    queryTabs({ active: true, currentWindow: true })
+    queryTabs({ active: true, lastFocusedWindow: true })
   ]);
 
   const tab = activeTab[0];

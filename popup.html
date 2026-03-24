@@ -1,24 +1,67 @@
 <!DOCTYPE html>
 <html>
 <head>
+  <meta charset="UTF-8">
   <title>Quick Tab Closer</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h3>Quick Tab Closer</h3>
-  <p id="status" class="status">Loading...</p>
+  <div class="hero">
+    <p class="eyebrow">Tab cleanup toolkit</p>
+    <h3>Quick Tab Closer</h3>
+    <p id="status" class="status">Loading...</p>
+  </div>
 
-  <button id="toggleImportant">Mark as Important</button>
-  <button id="toggleLock">Lock Current Tab</button>
-  <button id="closeTabs">Close All (Current Window)</button>
-  <button id="closeDuplicates">Close Duplicate Tabs</button>
+  <section class="stats-grid">
+    <div class="stat-card">
+      <span class="stat-value" id="totalTabsCount">0</span>
+      <span class="stat-label">Window Tabs</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-value" id="closableTabsCount">0</span>
+      <span class="stat-label">Closable</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-value" id="duplicatesCount">0</span>
+      <span class="stat-label">Duplicates</span>
+    </div>
+    <div class="stat-card">
+      <span class="stat-value" id="sameSiteCount">0</span>
+      <span class="stat-label">Same Site</span>
+    </div>
+  </section>
 
-  <label for="inactiveHours">Inactive Hours</label>
-  <input type="number" id="inactiveHours" min="1" step="1">
-  <button id="closeInactive">Close Inactive Tabs</button>
-  <button id="discardInactive">Free RAM (Discard Inactive)</button>
+  <section class="section">
+    <p class="section-title">Protect Current Tab</p>
+    <div class="button-grid">
+      <button id="toggleImportant" class="secondary">Mark as Important</button>
+      <button id="toggleLock" class="secondary">Lock Current Tab</button>
+    </div>
+  </section>
 
-  <button id="restoreClosed">Restore Last Closed</button>
+  <section class="section">
+    <p class="section-title">Fast Cleanup</p>
+    <div class="button-grid">
+      <button id="closeOthers">Close Others</button>
+      <button id="closeLeft">Close Left</button>
+      <button id="closeRight">Close Right</button>
+      <button id="closeSameSite">Close Same Site</button>
+      <button id="closeDuplicates">Close Duplicate Tabs</button>
+      <button id="closeTabs" class="danger">Close All Here</button>
+    </div>
+  </section>
+
+  <section class="section">
+    <p class="section-title">Inactive Tab Rules</p>
+    <label for="inactiveHours">Inactive Hours</label>
+    <input type="number" id="inactiveHours" min="1" step="1">
+    <div class="button-grid">
+      <button id="closeInactive">Close Inactive Tabs</button>
+      <button id="discardInactive">Free RAM</button>
+    </div>
+  </section>
+
+  <button id="restoreClosed" class="secondary full-width">Restore Last Closed</button>
 
   <div class="footer-link">
     <a href="options.html" target="_blank">Advanced Settings</a>

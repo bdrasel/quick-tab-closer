@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Quick Tab Closer",
-  "version": "1.1",
-  "description": "Advanced tab cleaner with lock, duplicate cleanup, inactive tab cleanup, and restore.",
+  "version": "1.2",
+  "description": "Advanced tab cleaner with close-left/right, same-site cleanup, inactive cleanup, and restore.",
   "action": {
     "default_popup": "popup.html",
     "default_icon": "icons/128x128.png"

@@ -7,12 +7,15 @@ Advanced Chrome extension for controlling tab overload and reducing memory usage
 - Auto-close tabs when a window exceeds your tab limit
 - Mark tabs as **Important** (never auto-close)
 - Lock/unlock current tab
+- Close tabs to the left, right, or all other tabs in one click
+- Close tabs from the same site as the current tab
 - Close duplicate tabs
 - Close inactive tabs by hour threshold
 - Free RAM by discarding inactive tabs
 - Restore last closed tab/session
 - Protect domains from auto-close (e.g., `gmail.com`, `github.com`)
 - Keep pinned tabs safe
+- Protect tabs that are currently playing audio
 
 ## Install (Local)
 
@@ -26,12 +29,14 @@ Advanced Chrome extension for controlling tab overload and reducing memory usage
 
 - Click extension icon to open popup actions
 - Use **Mark as Important** for tabs you never want auto-closed
+- Use the stat cards to see how many tabs are closable, duplicated, or from the same site
 - Open **Advanced Settings** to set:
   - Tab limit per window
   - Inactive hours
   - Protected domains
   - Auto-enforce tab limit
   - Keep pinned tabs
+  - Keep audible tabs
 
 ## Permissions
 

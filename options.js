@@ -3,7 +3,8 @@ const DEFAULT_SETTINGS = {
   inactiveHours: 24,
   protectedDomains: [],
   autoEnforceLimit: false,
-  keepPinnedTabs: true
+  keepPinnedTabs: true,
+  keepAudibleTabs: true
 };
 
 const tabLimitInput = document.getElementById("tabLimit");
@@ -11,6 +12,7 @@ const inactiveHoursInput = document.getElementById("inactiveHours");
 const protectedDomainsInput = document.getElementById("protectedDomains");
 const autoEnforceLimitInput = document.getElementById("autoEnforceLimit");
 const keepPinnedTabsInput = document.getElementById("keepPinnedTabs");
+const keepAudibleTabsInput = document.getElementById("keepAudibleTabs");
 const saveBtn = document.getElementById("save");
 const saveStatus = document.getElementById("saveStatus");
 
@@ -30,6 +32,7 @@ function loadSettings() {
     protectedDomainsInput.value = (settings.protectedDomains || []).join("\n");
     autoEnforceLimitInput.checked = Boolean(settings.autoEnforceLimit);
     keepPinnedTabsInput.checked = settings.keepPinnedTabs !== false;
+    keepAudibleTabsInput.checked = settings.keepAudibleTabs !== false;
   });
 }
 
@@ -39,7 +42,8 @@ saveBtn.addEventListener("click", () => {
     inactiveHours: Math.max(1, Number(inactiveHoursInput.value) || DEFAULT_SETTINGS.inactiveHours),
     protectedDomains: normalizeDomains(protectedDomainsInput.value),
     autoEnforceLimit: autoEnforceLimitInput.checked,
-    keepPinnedTabs: keepPinnedTabsInput.checked
+    keepPinnedTabs: keepPinnedTabsInput.checked,
+    keepAudibleTabs: keepAudibleTabsInput.checked
   };
 
   chrome.runtime.sendMessage({ action: "saveSettings", settings: nextSettings }, (result) => {
